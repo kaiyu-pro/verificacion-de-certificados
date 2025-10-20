@@ -1,0 +1,75 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Verificar certificado</title>
+<style>
+  body{font-family:Arial,Helvetica,sans-serif;max-width:720px;margin:40px auto;padding:12px}
+  .card{border:1px solid #ddd;padding:16px;border-radius:8px}
+  .error{color:#b00020}
+</style>
+</head>
+<body>
+  <h1>Verificar certificado</h1>
+  <div>
+    <input id="id" placeholder="Pega el ID (p.ej. CT-2025-0001)" style="width:60%">
+    <button id="btn">Verificar</button>
+  </div>
+  <div id="result" class="card" style="display:none;margin-top:12px"></div>
+
+<script>
+const webAppUrl = 'https://script.google.com/macros/s/XXXXX/exec'; // <- pega aquí tu URL del web app
+
+async function verify(id) {
+  const url = webAppUrl + '?id=' + encodeURIComponent(id); // si usas sig, añade &sig=...
+  const res = await fetch(url);
+  const txt = await res.text();
+  try {
+    const j = JSON.parse(txt);
+    return j;
+  } catch(e) {
+    return { error: 'Respuesta no JSON o error: ' + txt };
+  }
+}
+
+document.getElementById('btn').onclick = async () => {
+  const id = document.getElementById('id').value.trim();
+  const r = document.getElementById('result');
+  r.style.display='none';
+  if (!id) { alert('Introduce ID'); return; }
+  r.innerHTML = 'Buscando...';
+  r.style.display='block';
+  try {
+    const j = await verify(id);
+    if (j.error) {
+      r.innerHTML = '<p class="error"><strong>Error:</strong> ' + j.error + '</p>';
+      return;
+    }
+    if (!j.ok) {
+      r.innerHTML = '<p class="error">Certificado no encontrado</p>';
+      return;
+    }
+    const c = j.certificado;
+    r.innerHTML = `
+      <p><strong>ID:</strong> ${c.id}</p>
+      <p><strong>Nombre:</strong> ${c.nombre}</p>
+      <p><strong>Evento:</strong> ${c.evento}</p>
+      <p><strong>Fecha de expedición:</strong> ${c.fecha}</p>
+    `;
+  } catch(err) {
+    r.innerHTML = '<p class="error">Error de conexión o CORS: ' + err.message + '</p>';
+  }
+};
+
+// Auto-check si viene ?id= en la URL
+(function(){
+  const params = new URLSearchParams(location.search);
+  const id = params.get('id');
+  if (id) {
+    document.getElementById('id').value = id;
+    document.getElementById('btn').click();
+  }
+})();
+</script>
+</body>
+</html>
